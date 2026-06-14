@@ -1,0 +1,77 @@
+{
+  "id": "system_config",
+  "name": "시스템 구성 자료",
+  "description": "Teradata 시스템 하드웨어 BOM 표와 DBMS 사이징 비교 매트릭스를 표준 엑셀 양식으로 생성합니다.",
+  "category": "03_System_Config",
+  "icon": "server",
+  "params": [
+    { "key": "system_name", "label": "시스템/구성 이름", "placeholder": "예: 10TCore 운영 구성", "required": true },
+    { "key": "tcore", "label": "TCore", "placeholder": "예: 20" },
+    { "key": "tier", "label": "Tier", "placeholder": "예: 17.20 - Advanced Tier" },
+    { "key": "customer", "label": "고객명", "placeholder": "(선택)" },
+    { "key": "notes", "label": "추가 지시 / 특이사항", "placeholder": "강조할 항목, 수정할 값 등", "multiline": true }
+  ],
+  "outputs": [
+    {
+      "type": "bom_table",
+      "title": "운영 환경 하드웨어 구성",
+      "columns": ["구분", "P/N", "Description", "수량"],
+      "groups": [
+        { "label": "DB노드", "qty": "2", "rows": [
+          { "pn": "CPU", "desc": "인텔 제온 골드 24 Cores - 라이선스 할당" },
+          { "pn": "Memory", "desc": "512 GB" },
+          { "pn": "OS Disk", "desc": "SSD 960 GB x 2" },
+          { "pn": "", "desc": "", "highlight": true },
+          { "pn": "네트워크 카드 1", "desc": "10G(vNIC 용) x 2" },
+          { "pn": "네트워크 카드 2", "desc": "1G(vNIC 용) x 1" }
+        ]},
+        { "label": "관리노드", "qty": "1", "rows": [
+          { "pn": "CPU", "desc": "인텔 제온 골드 24 Cores" },
+          { "pn": "Memory", "desc": "512 GB" },
+          { "pn": "OS Disk", "desc": "SSD 960 GB x 2" },
+          { "pn": "", "desc": "", "highlight": true },
+          { "pn": "네트워크 카드 1", "desc": "10G(vNIC 용) x 2" }
+        ]},
+        { "label": "Standby Node", "qty": "1", "rows": [
+          { "pn": "CPU", "desc": "인텔 제온 골드 24 Cores" },
+          { "pn": "Memory", "desc": "512 GB" },
+          { "pn": "OS Disk", "desc": "SSD 960 GB x 2" },
+          { "pn": "", "desc": "", "highlight": true },
+          { "pn": "네트워크 카드 1", "desc": "10G(vNIC 용) x 2" }
+        ]},
+        { "label": "DB 스토리지", "qty": "1", "bold": true, "rows": [
+          { "pn": "스토리지(vSAN)", "desc": "SSD 7.6 x 18(Raid 1/10 구성)", "bold": true }
+        ]},
+        { "label": "스위치", "qty": "2", "rows": [
+          { "pn": "10G", "desc": "24 Port" }
+        ]},
+        { "label": "백업", "qty": "1", "bold": true, "rows": [
+          { "pn": "백업스토리지(NAS)", "desc": "50 TB(HDD)", "bold": true }
+        ]},
+        { "label": "Vmware", "qty": "1", "rows": [
+          { "pn": "Vsphere", "desc": "가상화 라이선스 필요" }
+        ]}
+      ]
+    },
+    {
+      "type": "matrix",
+      "title": "DBMS 사이징 비교",
+      "axis_label": "DBMS Version",
+      "metrics": [
+        "License", "Nodes", "Active CPU Cores", "Memory", "IntelliSphere",
+        "CDS Size", "MaxPerm Size", "QueryGrid Connector", "Drive Type",
+        "Quique Type", "Dell ECS for ObjectStorage"
+      ],
+      "configs": [
+        { "title": "IFX 2.5 High CPU 2 Nodes + 1 HSN 운영", "tier": "17.20 - Advanced Tier",
+          "values": { "License": "20 TCore", "Nodes": "2 Nodes", "Active CPU Cores": "58 Cores",
+            "Memory": "1,536 GiB", "MaxPerm Size": "93 TB", "Drive Type": "12.8 TB", "Quique Type": "16 Drives" },
+          "highlight": ["IntelliSphere", "CDS Size"] },
+        { "title": "VantageCore on VMWare", "tier": "17.20 - Base Tier",
+          "values": { "License": "3 TCore", "Nodes": "1 Node", "Active CPU Cores": "12 Cores",
+            "Memory": "128 GiB", "MaxPerm Size": "14 TB" },
+          "highlight": [] }
+      ]
+    }
+  ]
+}

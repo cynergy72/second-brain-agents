@@ -1,0 +1,42 @@
+{
+  "id": "migration_checklist",
+  "name": "마이그레이션 체크리스트",
+  "description": "Teradata 시스템 전환/설치 작업을 단계별 체크리스트 엑셀로 생성합니다. (범용 grid 타입 예시)",
+  "category": "03_System_Config",
+  "icon": "list",
+  "params": [
+    { "key": "system_name", "label": "대상 시스템", "placeholder": "예: 20TCore 운영 전환", "required": true },
+    { "key": "scope", "label": "범위 / 특이사항", "placeholder": "HA 구성, 다운타임 제약 등", "multiline": true }
+  ],
+  "outputs": [
+    {
+      "type": "grid",
+      "title": "마이그레이션 체크리스트",
+      "column_widths": [12, 46, 14, 12, 10],
+      "rows": [
+        { "cells": [
+          { "v": "단계", "fill": "blue", "bold": true, "align": "center" },
+          { "v": "작업 항목", "fill": "blue", "bold": true, "align": "center" },
+          { "v": "담당", "fill": "blue", "bold": true, "align": "center" },
+          { "v": "예상 시간", "fill": "blue", "bold": true, "align": "center" },
+          { "v": "상태", "fill": "blue", "bold": true, "align": "center" }
+        ]},
+        { "cells": [
+          { "v": "사전 준비", "rowspan": 3, "fill": "teal", "bold": true, "align": "center" },
+          { "v": "하드웨어 사양 확인" }, { "v": "인프라" }, { "v": "1d" }, { "v": "" }
+        ]},
+        { "cells": [ { "v": "네트워크/스토리지 점검" }, { "v": "인프라" }, { "v": "0.5d" }, { "v": "" } ]},
+        { "cells": [ { "v": "백업 정책 수립" }, { "v": "DBA" }, { "v": "0.5d" }, { "v": "" } ]},
+        { "cells": [
+          { "v": "설치", "rowspan": 2, "fill": "teal", "bold": true, "align": "center" },
+          { "v": "OS / 가상화 설치" }, { "v": "인프라" }, { "v": "1d" }, { "v": "" }
+        ]},
+        { "cells": [ { "v": "Teradata 설치 및 구성" }, { "v": "DBA" }, { "v": "1d" }, { "v": "" } ]},
+        { "cells": [
+          { "v": "검증", "fill": "teal", "bold": true, "align": "center" },
+          { "v": "기능 / 성능 검증" }, { "v": "DBA" }, { "v": "1d" }, { "v": "" }
+        ]}
+      ]
+    }
+  ]
+}
