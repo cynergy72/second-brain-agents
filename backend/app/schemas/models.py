@@ -74,16 +74,20 @@ class ChatRequest(BaseModel):
     message: str
     category: str | None = None
     project_id: int | None = None
+    conversation_id: int | None = None
     top_k: int = 6
 
 
 class SourceCard(BaseModel):
-    document_id: int
-    chunk_id: int
+    source_type: str = "document"
+    document_id: int | None = None
+    note_id: int | None = None
+    chunk_id: int | None = None
     title: str | None = None
     category: str | None = None
     snippet: str
     score: float
+    match_reason: str | None = None
 
 
 class Stats(BaseModel):
@@ -93,3 +97,90 @@ class Stats(BaseModel):
     processing: int
     failed: int
     completed: int
+
+
+class NoteSummary(BaseModel):
+    note_id: int
+    title: str
+    summary: str | None = None
+    keywords: list[str] = Field(default_factory=list)
+    project_id: int | None = None
+    source_document_id: int | None = None
+    status: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class KnowledgeLink(BaseModel):
+    link_id: int
+    from_type: str
+    from_id: int
+    from_title: str | None = None
+    to_type: str
+    to_id: int
+    to_title: str | None = None
+    relation: str | None = None
+    weight: float | None = None
+    created_at: datetime | None = None
+
+
+class LinkSuggestion(BaseModel):
+    suggestion_id: int
+    from_type: str
+    from_id: int
+    from_title: str | None = None
+    to_type: str
+    to_id: int
+    to_title: str | None = None
+    suggested_relation: str | None = None
+    reason: str | None = None
+    evidence: str | None = None
+    confidence: float | None = None
+    status: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class NoteDetail(NoteSummary):
+    body: str = ""
+    outgoing_links: list[KnowledgeLink] = Field(default_factory=list)
+    backlinks: list[KnowledgeLink] = Field(default_factory=list)
+
+
+class ConversationSummary(BaseModel):
+    conversation_id: int
+    title: str | None = None
+    project_id: int | None = None
+    category: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class ConversationTurn(BaseModel):
+    turn_id: int
+    conversation_id: int
+    role: str
+    message: str
+    sources: list[dict] = Field(default_factory=list)
+    created_at: datetime | None = None
+
+
+class ConversationDetail(ConversationSummary):
+    turns: list[ConversationTurn] = Field(default_factory=list)
+
+
+class KnowledgeItem(BaseModel):
+    item_id: int
+    item_type: str
+    title: str
+    description: str | None = None
+    status: str | None = None
+    priority: int | None = None
+    owner: str | None = None
+    due_date: str | None = None
+    project_id: int | None = None
+    document_id: int | None = None
+    note_id: int | None = None
+    evidence: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None

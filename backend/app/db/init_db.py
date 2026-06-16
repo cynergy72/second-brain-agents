@@ -64,7 +64,7 @@ def _alter(sql: str, label: str) -> None:
         print(f"  migrate: {label}")
     except Exception as e:
         msg = str(e)
-        if "already" in msg.lower() or "5305" in msg or "3558" in msg:
+        if "already" in msg.lower() or "3803" in msg or "5305" in msg or "3558" in msg:
             print(f"  migrate: {label} already present")
         else:
             raise
@@ -77,6 +77,23 @@ def _migrate() -> None:
         "SB_Document.StoredPath",
     )
     _alter("ALTER TABLE SB_Document ADD ProjectId BIGINT", "SB_Document.ProjectId")
+    _alter(
+        "CREATE MULTISET TABLE SB_LinkSuggestion ("
+        "SuggestionId BIGINT GENERATED ALWAYS AS IDENTITY, "
+        "FromType VARCHAR(30) CHARACTER SET UNICODE NOT NULL, "
+        "FromId BIGINT NOT NULL, "
+        "ToType VARCHAR(30) CHARACTER SET UNICODE NOT NULL, "
+        "ToId BIGINT NOT NULL, "
+        "SuggestedRelation VARCHAR(100) CHARACTER SET UNICODE, "
+        "Reason VARCHAR(2000) CHARACTER SET UNICODE, "
+        "Evidence VARCHAR(2000) CHARACTER SET UNICODE, "
+        "Confidence FLOAT, "
+        "SuggestionStatus VARCHAR(30) CHARACTER SET UNICODE, "
+        "CreatedAt TIMESTAMP(6), "
+        "UpdatedAt TIMESTAMP(6)"
+        ") PRIMARY INDEX (FromType, FromId)",
+        "SB_LinkSuggestion",
+    )
 
 
 def main() -> None:

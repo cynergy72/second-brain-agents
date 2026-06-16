@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Search, X, FolderTree } from "lucide-react";
+import { Search, X, FolderTree, FileText, BookOpenText } from "lucide-react";
 import { api } from "@/lib/api";
 import { Chip, Importance } from "@/components/ui/Chip";
+import { FileViewer } from "@/components/ui/FileViewer";
 import { fmtTime } from "@/lib/utils";
 import type { DocumentSummary } from "@/lib/types";
 
@@ -115,8 +117,23 @@ function DocCard({ doc, onClick }: { doc: DocumentSummary; onClick: () => void }
 }
 
 function DetailDrawer({ id, onClose }: { id: number; onClose: () => void }) {
+  const router = useRouter();
   const { data } = useQuery({ queryKey: ["document", id], queryFn: () => api.document(id) });
   const doc = data?.document;
+  const [viewFile, setViewFile] = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
+
+  async function saveAsWikiNote() {
+    if (savingNote) return;
+    setSavingNote(true);
+    try {
+      const res = await api.createNoteFromDocument(id);
+      router.push(`/wiki?note=${res.note_id}`);
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
   return (
     <>
       <motion.div
@@ -135,9 +152,28 @@ function DetailDrawer({ id, onClose }: { id: number; onClose: () => void }) {
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <span className="text-sm font-medium text-muted">문서 상세</span>
-          <button onClick={onClose} className="text-muted hover:text-fg">
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2">
+            {doc && (
+              <button
+                onClick={saveAsWikiNote}
+                disabled={savingNote}
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-muted hover:text-[var(--accent)] disabled:opacity-40"
+              >
+                <BookOpenText size={13} /> {savingNote ? "저장 중" : "위키 노트"}
+              </button>
+            )}
+            {doc?.stored_path && (
+              <button
+                onClick={() => setViewFile(true)}
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-muted hover:text-[var(--accent)]"
+              >
+                <FileText size={13} /> 원본 보기
+              </button>
+            )}
+            <button onClick={onClose} className="text-muted hover:text-fg">
+              <X size={18} />
+            </button>
+          </div>
         </div>
         {!doc ? (
           <div className="space-y-3 p-5">
@@ -189,6 +225,11 @@ function DetailDrawer({ id, onClose }: { id: number; onClose: () => void }) {
           </div>
         )}
       </motion.div>
+      <AnimatePresence>
+        {viewFile && (
+          <FileViewer documentId={id} title={doc?.title} onClose={() => setViewFile(false)} />
+        )}
+      </AnimatePresence>
     </>
   );
 }

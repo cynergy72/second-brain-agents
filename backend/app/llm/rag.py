@@ -16,7 +16,8 @@ SYSTEM = (
 def build_prompt(question: str, sources: list[SourceCard]) -> str:
     if sources:
         ctx = "\n\n".join(
-            f"[{i + 1}] (출처: {s.title or '문서'} / {s.category or '-'})\n{s.snippet}"
+            f"[{i + 1}] (유형: {s.source_type} / 출처: {s.title or '지식'} / "
+            f"{s.category or '-'})\n{s.snippet}"
             for i, s in enumerate(sources)
         )
     else:

@@ -4,10 +4,18 @@ import type {
   GenerateResult,
   IngestionFile,
   IngestionStep,
+  LinkSuggestion,
+  NoteDetail,
+  NoteSummary,
   KnowledgeMap,
+  KnowledgeItem,
+  Briefing,
+  DailyReview,
+  KnowledgeGraph,
   Project,
   ProjectDetail,
   Skill,
+  SourceCard,
   Stats,
 } from "./types";
 
@@ -39,6 +47,7 @@ export const api = {
       `/api/documents/${id}/content`,
     ),
   downloadUrl: (id: number) => `${API_BASE}/api/documents/${id}/download`,
+  rawUrl: (id: number) => `${API_BASE}/api/documents/${id}/raw`,
   files: (params: { status?: string; category?: string } = {}) => {
     const q = new URLSearchParams();
     if (params.status) q.set("status", params.status);
@@ -99,4 +108,144 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ is_active: active }),
     }),
+  notes: (params: { search?: string; project_id?: number; status?: "active" | "deleted" } = {}) => {
+    const q = new URLSearchParams();
+    if (params.search) q.set("search", params.search);
+    if (params.project_id != null) q.set("project_id", String(params.project_id));
+    if (params.status) q.set("status", params.status);
+    return get<NoteSummary[]>(`/api/notes?${q.toString()}`);
+  },
+  note: (id: number) => get<NoteDetail>(`/api/notes/${id}`),
+  createNote: async (payload: {
+    title: string;
+    body: string;
+    summary?: string;
+    keywords?: string[];
+    project_id?: number;
+    source_document_id?: number;
+  }) => {
+    const res = await fetch(`${API_BASE}/api/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ note_id: number }>;
+  },
+  createNoteFromDocument: async (documentId: number) => {
+    const res = await fetch(`${API_BASE}/api/notes/from-document/${documentId}`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ note_id: number }>;
+  },
+  createNoteFromChat: async (payload: {
+    title?: string;
+    question?: string;
+    answer: string;
+    sources?: SourceCard[];
+    project_id?: number;
+  }) => {
+    const res = await fetch(`${API_BASE}/api/notes/from-chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ note_id: number }>;
+  },
+  updateNote: async (id: number, payload: Partial<{
+    title: string;
+    body: string;
+    summary: string;
+    keywords: string[];
+    project_id: number | null;
+    source_document_id: number | null;
+  }>) => {
+    const res = await fetch(`${API_BASE}/api/notes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ status: string }>;
+  },
+  deleteNote: async (id: number) => {
+    const res = await fetch(`${API_BASE}/api/notes/${id}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ status: string }>;
+  },
+  restoreNote: async (id: number) => {
+    const res = await fetch(`${API_BASE}/api/notes/${id}/restore`, { method: "POST" });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ status: string }>;
+  },
+  permanentlyDeleteNote: async (id: number) => {
+    const res = await fetch(`${API_BASE}/api/notes/${id}/permanent`, { method: "DELETE" });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ status: string }>;
+  },
+  linkSuggestions: (noteId: number) =>
+    get<LinkSuggestion[]>(`/api/notes/${noteId}/link-suggestions`),
+  generateLinkSuggestions: async (noteId: number) => {
+    const res = await fetch(`${API_BASE}/api/notes/${noteId}/link-suggestions/generate`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<LinkSuggestion[]>;
+  },
+  acceptLinkSuggestion: async (suggestionId: number) => {
+    const res = await fetch(`${API_BASE}/api/link-suggestions/${suggestionId}/accept`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<LinkSuggestion>;
+  },
+  rejectLinkSuggestion: async (suggestionId: number) => {
+    const res = await fetch(`${API_BASE}/api/link-suggestions/${suggestionId}/reject`, {
+      method: "POST",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<LinkSuggestion>;
+  },
+  createLink: async (payload: {
+    from_type: string;
+    from_id: number;
+    to_type: string;
+    to_id: number;
+    relation?: string;
+    weight?: number;
+  }) => {
+    const res = await fetch(`${API_BASE}/api/links`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ link_id: number }>;
+  },
+  items: (params: { item_type?: string; status?: string; project_id?: number; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (params.item_type) q.set("item_type", params.item_type);
+    if (params.status) q.set("status", params.status);
+    if (params.project_id != null) q.set("project_id", String(params.project_id));
+    if (params.limit != null) q.set("limit", String(params.limit));
+    return get<KnowledgeItem[]>(`/api/items?${q.toString()}`);
+  },
+  briefing: (projectId?: number) => {
+    const q = new URLSearchParams();
+    if (projectId != null) q.set("project_id", String(projectId));
+    return get<Briefing>(`/api/items/briefing?${q.toString()}`);
+  },
+  updateItem: async (id: number, payload: Partial<KnowledgeItem>) => {
+    const res = await fetch(`${API_BASE}/api/items/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ status: string }>;
+  },
+  dailyReview: () => get<DailyReview>("/api/review/daily"),
+  knowledgeGraph: () => get<KnowledgeGraph>("/api/review/graph"),
 };

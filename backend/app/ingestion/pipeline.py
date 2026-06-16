@@ -13,7 +13,8 @@ from app.ingestion import taxonomy
 from app.ingestion.parsers import SUPPORTED, UnsupportedFileType, extract_text
 from app.llm import vector_search
 from app.llm.classifier import classify_with_llm
-from app.repositories import document_repo, ingestion_repo
+from app.llm.item_extractor import extract_items
+from app.repositories import document_repo, ingestion_repo, item_repo
 
 
 def _emit(file_id: int, status: str, step: str | None = None, message: str | None = None) -> None:
@@ -101,6 +102,12 @@ def process_file(
     for i, (chunk, emb) in enumerate(zip(chunks, embeddings)):
         document_repo.add_chunk(document_id, file_id, i, chunk, emb, count_tokens(chunk))
     ingestion_repo.log_step(file_id, "save", "OK", f"DocumentId {document_id}")
+    try:
+        items = extract_items(text, meta)
+        item_repo.replace_document_items(document_id, project_id, items)
+        ingestion_repo.log_step(file_id, "extract_items", "OK", f"{len(items)} items")
+    except Exception as e:
+        ingestion_repo.log_step(file_id, "extract_items", "WARN", str(e)[:4000])
     vector_search.invalidate()
 
     # 7. file the original into the organized library (skip for in-place project files)

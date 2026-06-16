@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import mimetypes
 from pathlib import Path
-from urllib.parse import quote
+
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import FileResponse
 
 from app.config import get_settings
 from app.db import teradata
@@ -77,8 +78,7 @@ def document_content(document_id: int):
     return {"kind": "binary", "name": path.name, "ext": ext}
 
 
-@router.get("/documents/{document_id}/download")
-def document_download(document_id: int):
+def _serve(document_id: int, disposition: str) -> FileResponse:
     doc = document_repo.get_document(document_id)
     if not doc:
         raise HTTPException(404, "Document not found")
@@ -86,8 +86,25 @@ def document_download(document_id: int):
     if not path:
         raise HTTPException(404, "Original file not found")
     media = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(path.name)}"}
-    return Response(content=path.read_bytes(), media_type=media, headers=headers)
+    # FileResponse supports HTTP Range requests (206 + Accept-Ranges) — required by
+    # the browser PDF viewer to render larger PDFs reliably.
+    return FileResponse(
+        path,
+        media_type=media,
+        filename=path.name,
+        content_disposition_type=disposition,
+    )
+
+
+@router.get("/documents/{document_id}/download")
+def document_download(document_id: int):
+    return _serve(document_id, "attachment")
+
+
+@router.get("/documents/{document_id}/raw")
+def document_raw(document_id: int):
+    """Inline serving (e.g. PDF rendered in an iframe)."""
+    return _serve(document_id, "inline")
 
 
 @router.get("/categories")
@@ -118,8 +135,10 @@ def update_category(category_id: int, payload: dict):
 
 @router.get("/stats", response_model=Stats)
 def stats() -> Stats:
-    def scalar(sql: str) -> int:
-        row = teradata.fetch_one(sql)
+    active_cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=1)
+
+    def scalar(sql: str, params: list | None = None) -> int:
+        row = teradata.fetch_one(sql, params)
         return int(row[0]) if row and row[0] is not None else 0
 
     return Stats(
@@ -129,7 +148,10 @@ def stats() -> Stats:
             "SELECT COUNT(*) FROM SB_IngestionFile WHERE CAST(DetectedAt AS DATE) = CURRENT_DATE"
         ),
         processing=scalar(
-            "SELECT COUNT(*) FROM SB_IngestionFile WHERE IngestionStatus IN ('PROCESSING','DETECTED')"
+            "SELECT COUNT(*) FROM SB_IngestionFile "
+            "WHERE IngestionStatus IN ('PROCESSING','DETECTED') "
+            "AND DetectedAt >= ?",
+            [active_cutoff],
         ),
         failed=scalar("SELECT COUNT(*) FROM SB_IngestionFile WHERE IngestionStatus = 'FAILED'"),
         completed=scalar("SELECT COUNT(*) FROM SB_IngestionFile WHERE IngestionStatus = 'COMPLETED'"),

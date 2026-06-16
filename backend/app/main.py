@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import chat, documents, ingestion, projects, skills
+from app.api import chat, conversations, documents, ingestion, items, notes, projects, review, skills
 from app.config import get_settings
 from app.ingestion import events, worker
 from app.ingestion.watcher import InboxWatcher
@@ -46,6 +46,10 @@ def create_app() -> FastAPI:
     app.include_router(ingestion.router)
     app.include_router(documents.router)
     app.include_router(chat.router)
+    app.include_router(notes.router)
+    app.include_router(conversations.router)
+    app.include_router(items.router)
+    app.include_router(review.router)
     app.include_router(skills.router)
     app.include_router(projects.router)
 

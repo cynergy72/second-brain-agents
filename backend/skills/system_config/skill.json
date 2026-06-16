@@ -5,10 +5,18 @@
   "category": "03_System_Config",
   "icon": "server",
   "params": [
-    { "key": "system_name", "label": "시스템/구성 이름", "placeholder": "예: 10TCore 운영 구성", "required": true },
-    { "key": "tcore", "label": "TCore", "placeholder": "예: 20" },
-    { "key": "tier", "label": "Tier", "placeholder": "예: 17.20 - Advanced Tier" },
+    { "key": "system_name", "label": "시스템/구성 이름", "placeholder": "고객명 + 구성 유형 + TCore로 자동 생성" },
+    { "key": "config_type", "label": "구성 유형", "placeholder": "VM 또는 Appliance", "required": true, "options": ["VM", "Appliance"] },
+    { "key": "vm_physical_nodes", "label": "VM 물리노드", "placeholder": "VM 전용", "options": ["1개", "2개 이상"] },
+    { "key": "vm_count", "label": "VM 수", "placeholder": "VM 물리노드 2개 이상 전용", "options": ["4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32"] },
+    { "key": "vm_physical_core", "label": "Physical Core", "placeholder": "예: 26" },
+    { "key": "vm_pdisk_gb", "label": "Pdisk(GB)", "placeholder": "예: 2780" },
+    { "key": "appliance_nodes", "label": "Appliance Nodes", "placeholder": "Appliance 전용", "options": ["2", "4", "6", "8", "12", "16", "24"] },
+    { "key": "cod_percent", "label": "CoD 비율(%)", "placeholder": "예: 60" },
+    { "key": "drive_type", "label": "Drive Type", "placeholder": "Appliance 전용", "options": ["6.4 TB", "12.8 TB"] },
+    { "key": "drives", "label": "Drives", "placeholder": "Appliance 전용", "options": ["8", "16", "24", "32", "40"] },
     { "key": "customer", "label": "고객명", "placeholder": "(선택)" },
+    { "key": "tier", "label": "Tier", "placeholder": "기본값: Advanced Tier", "options": ["Base Tier", "Advanced Tier", "Enterprise Tier"] },
     { "key": "notes", "label": "추가 지시 / 특이사항", "placeholder": "강조할 항목, 수정할 값 등", "multiline": true }
   ],
   "outputs": [
@@ -71,6 +79,70 @@
           "values": { "License": "3 TCore", "Nodes": "1 Node", "Active CPU Cores": "12 Cores",
             "Memory": "128 GiB", "MaxPerm Size": "14 TB" },
           "highlight": [] }
+      ]
+    },
+    {
+      "type": "grid",
+      "title": "VM 구성 상세표",
+      "column_widths": [11, 14, 14, 17, 12, 10, 15, 15, 15, 12, 12, 12],
+      "rows": []
+    },
+    {
+      "type": "grid",
+      "title": "어플라이언스 모델 구성표",
+      "column_widths": [36, 34],
+      "rows": [
+        { "cells": [
+          { "v": "DBMS Version", "rowspan": 2, "fill": "lightblue", "bold": false },
+          { "v": "IFX 2.5 High CPU 2 Nodes + 1 HSN", "fill": "applianceOrange", "align": "center", "bold": true }
+        ]},
+        { "cells": [
+          { "v": "17.20 - Advanced Tier", "align": "center" }
+        ]},
+        { "cells": [
+          { "v": "License", "fill": "applianceTeal", "bold": true },
+          { "v": "20 TCore" }
+        ]},
+        { "cells": [
+          { "v": "Nodes", "fill": "applianceTeal", "bold": true },
+          { "v": "2 Nodes + 1 HSN" }
+        ]},
+        { "cells": [
+          { "v": "Physical CPU Cores", "fill": "applianceTeal", "bold": true },
+          { "v": "58 Cores", "bold": true }
+        ]},
+        { "cells": [
+          { "v": "Memory", "fill": "applianceTeal", "bold": true },
+          { "v": "1,536 GiB" }
+        ]},
+        { "cells": [
+          { "v": "IntelliSphere", "fill": "applianceTeal", "bold": true },
+          { "v": "20", "fill": "yellow" }
+        ]},
+        { "cells": [
+          { "v": "CDS Size", "fill": "applianceTeal", "bold": true },
+          { "v": "57 TB", "fill": "yellow" }
+        ]},
+        { "cells": [
+          { "v": "MaxPerm Size", "fill": "applianceTeal", "bold": true },
+          { "v": "70 TB", "fill": "palegreen" }
+        ]},
+        { "cells": [
+          { "v": "QueryGrid Connector", "fill": "applianceTeal", "bold": true },
+          { "v": "", "fill": "palegreen" }
+        ]},
+        { "cells": [
+          { "v": "Drive Type", "fill": "applianceTeal", "bold": true },
+          { "v": "6.4 TB", "fill": "palegreen" }
+        ]},
+        { "cells": [
+          { "v": "Drives", "fill": "applianceTeal", "bold": true },
+          { "v": "24 Drives", "fill": "palegreen" }
+        ]},
+        { "cells": [
+          { "v": "Dell ECS for ObjectStorage", "fill": "gold", "bold": true },
+          { "v": "0", "fill": "gold", "bold": true }
+        ]}
       ]
     }
   ]

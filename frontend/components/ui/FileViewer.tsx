@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { X, Download, FileText, Eye, Code } from "lucide-react";
+import { X, Download, FileText, Eye, Code, ExternalLink } from "lucide-react";
 import { api } from "@/lib/api";
 import { Markdown } from "@/components/ui/Markdown";
 
@@ -25,21 +26,26 @@ export function FileViewer({
   });
   const isMd = data?.kind === "text" && data.ext && MD_EXTS.has(data.ext);
 
-  return (
-    <>
+  if (typeof window === "undefined") return null;
+
+  // Portal to <body> so the modal escapes the chat message's transformed ancestor
+  // (CSS `position: fixed` is relative to a transformed parent, which would
+  //  otherwise anchor/clip the popup inside the answer area).
+  return createPortal(
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
+    >
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/50"
-      />
-      <motion.div
-        initial={{ x: "100%" }}
-        animate={{ x: 0 }}
-        exit={{ x: "100%" }}
-        transition={{ type: "spring", damping: 28, stiffness: 260 }}
-        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-2xl flex-col border-l border-border bg-surface"
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.96 }}
+        transition={{ type: "spring", damping: 26, stiffness: 280 }}
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-2">
@@ -64,6 +70,15 @@ export function FileViewer({
               </div>
             )}
             <a
+              href={api.rawUrl(documentId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-muted hover:text-fg"
+              title="새 탭에서 열기"
+            >
+              <ExternalLink size={13} /> 새 탭
+            </a>
+            <a
               href={api.downloadUrl(documentId)}
               className="flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-muted hover:text-fg"
               title="원본 다운로드"
@@ -84,6 +99,12 @@ export function FileViewer({
             </div>
           ) : isError || !data ? (
             <p className="text-sm text-muted">원본 파일을 찾을 수 없습니다.</p>
+          ) : data.kind === "binary" && data.ext === ".pdf" ? (
+            <iframe
+              src={api.rawUrl(documentId)}
+              title={data.name}
+              className="h-full w-full rounded-lg border border-border"
+            />
           ) : data.kind === "binary" ? (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
               <FileText size={28} className="text-muted" />
@@ -106,6 +127,7 @@ export function FileViewer({
           )}
         </div>
       </motion.div>
-    </>
+    </motion.div>,
+    document.body,
   );
 }

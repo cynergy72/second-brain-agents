@@ -63,6 +63,142 @@ export interface Stats {
   completed: number;
 }
 
+export interface KnowledgeItem {
+  item_id: number;
+  item_type: "FACT" | "DECISION" | "TASK" | "RISK" | string;
+  title: string;
+  description: string | null;
+  status: string | null;
+  priority: number | null;
+  owner: string | null;
+  due_date: string | null;
+  project_id: number | null;
+  document_id: number | null;
+  note_id: number | null;
+  evidence: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export type Briefing = Record<"FACT" | "DECISION" | "TASK" | "RISK", KnowledgeItem[]>;
+
+export interface DailyReview {
+  attention: {
+    failed: number;
+    unsorted: number;
+    open_tasks: number;
+    tracking_risks: number;
+    wiki_notes: number;
+  };
+  recent_documents: {
+    document_id: number;
+    title: string | null;
+    category: string | null;
+    importance: number | null;
+    created_at: string | null;
+  }[];
+  open_items: {
+    item_id: number;
+    item_type: string;
+    title: string;
+    status: string | null;
+    priority: number | null;
+    project_id: number | null;
+    updated_at: string | null;
+  }[];
+  stale_categories: {
+    category: string | null;
+    doc_count: number;
+    last_updated: string | null;
+    days_since: number | null;
+  }[];
+}
+
+export interface KnowledgeGraph {
+  nodes: {
+    id: string;
+    label: string;
+    kind: "note" | "document" | "project" | string;
+    degree: number;
+    isolated: boolean;
+  }[];
+  edges: {
+    source: string;
+    target: string;
+    relation: string | null;
+  }[];
+}
+
+export interface KnowledgeLink {
+  link_id: number;
+  from_type: string;
+  from_id: number;
+  from_title: string | null;
+  to_type: string;
+  to_id: number;
+  to_title: string | null;
+  relation: string | null;
+  weight: number | null;
+  created_at: string | null;
+}
+
+export interface LinkSuggestion {
+  suggestion_id: number;
+  from_type: string;
+  from_id: number;
+  from_title: string | null;
+  to_type: string;
+  to_id: number;
+  to_title: string | null;
+  suggested_relation: string | null;
+  reason: string | null;
+  evidence: string | null;
+  confidence: number | null;
+  status: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface NoteSummary {
+  note_id: number;
+  title: string;
+  summary: string | null;
+  keywords: string[];
+  project_id: number | null;
+  source_document_id: number | null;
+  status: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface NoteDetail extends NoteSummary {
+  body: string;
+  outgoing_links: KnowledgeLink[];
+  backlinks: KnowledgeLink[];
+}
+
+export interface ConversationSummary {
+  conversation_id: number;
+  title: string | null;
+  project_id: number | null;
+  category: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ConversationTurn {
+  turn_id: number;
+  conversation_id: number;
+  role: string;
+  message: string;
+  sources: SourceCard[];
+  created_at: string | null;
+}
+
+export interface ConversationDetail extends ConversationSummary {
+  turns: ConversationTurn[];
+}
+
 export interface Project {
   project_id: number;
   name: string;
@@ -89,6 +225,7 @@ export interface ProjectDetail {
   project: Project;
   documents_by_category: { category: string; documents: ProjectDoc[] }[];
   document_count: number;
+  briefing?: Briefing;
 }
 
 export interface KMSubcategory {
@@ -120,6 +257,7 @@ export interface SkillParam {
   placeholder?: string;
   required?: boolean;
   multiline?: boolean;
+  options?: string[];
 }
 
 export interface Skill {
@@ -170,6 +308,7 @@ export interface GridCell {
   align?: "left" | "center" | "right";
   bold?: boolean;
   fill?: string | null;
+  font_color?: string | null;
   wrap?: boolean;
 }
 export interface GridRow {
@@ -190,10 +329,13 @@ export interface GenerateResult {
 }
 
 export interface SourceCard {
-  document_id: number;
-  chunk_id: number;
+  source_type: "document" | "note" | string;
+  document_id: number | null;
+  note_id: number | null;
+  chunk_id: number | null;
   title: string | null;
   category: string | null;
   snippet: string;
   score: number;
+  match_reason: string | null;
 }

@@ -5,14 +5,19 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 
 const TITLES: Record<string, string> = {
-  "/chat": "Chat",
-  "/note": "New Note",
-  "/projects": "Projects",
-  "/templates": "Templates",
-  "/documents": "Documents",
-  "/inbox": "Inbox Monitor",
-  "/categories": "Knowledge Map",
-  "/failed": "Failed Files",
+  "/chat": "대화",
+  "/wiki": "위키",
+  "/briefing": "브리핑",
+  "/tasks": "작업",
+  "/review": "데일리 리뷰",
+  "/graph": "연결 그래프",
+  "/note": "수집",
+  "/projects": "프로젝트",
+  "/templates": "템플릿",
+  "/documents": "문서",
+  "/inbox": "수집함",
+  "/categories": "분류 지도",
+  "/failed": "실패 항목",
 };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

@@ -24,6 +24,28 @@ LLM이 각 문서를 이 체계의 (카테고리 → 서브카테고리)로 매�
 
 ## 실행
 
+### Docker Compose 배포
+
+```bash
+cp .env.docker.example .env
+# .env에 TD_HOST, TD_USER, TD_PASSWORD, TD_DATABASE 값을 입력
+
+docker compose --profile init run --rm init-db  # 최초 1회: 테이블 생성 + 카테고리 시드
+docker compose up -d --build
+```
+
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:8077
+- 로컬 `second-brain/` 폴더가 컨테이너의 `/data/second-brain`으로 마운트됩니다.
+- Ollama를 호스트 머신에서 실행하는 경우 기본값 `http://host.docker.internal:11434`를 사용합니다.
+- 웹 프론트는 외부 CDN/Google Fonts를 호출하지 않도록 구성되어 폐쇄망에서도 렌더링됩니다.
+
+중지:
+
+```bash
+docker compose down
+```
+
 ### 1. Backend
 ```bash
 cd backend
@@ -44,6 +66,50 @@ npm run dev    # http://localhost:3000
 `second-brain/inbox/` 폴더에 `.md`/`.txt`/`.pdf`/`.docx`/`.pptx`/`.xlsx`/`.html`/`.url`/`.sql`/`.json`/`.yaml`/`.ini`/`.conf`/`.cfg`/`.toml`/`.xml` 파일을 넣으면
 자동으로 처리되어 **Inbox Monitor**에 실시간 표시되고, **Chat**에서 질문할 수 있습니다.
 
+### Phase 1 지식 모델
+
+세컨드브레인 위키 기능을 위해 다음 테이블이 추가되었습니다.
+
+- `SB_Note`: 직접 편집하는 위키 노트
+- `SB_KnowledgeLink`: 노트·문서·프로젝트 간 연결/백링크
+- `SB_Conversation`, `SB_ConversationTurn`: 채팅 이력 저장
+
+기존 DB에는 아래 명령을 한 번 다시 실행해 새 테이블을 생성합니다.
+
+```bash
+cd backend
+.venv/bin/python -m app.db.init_db
+```
+
+Phase 2에서는 위키 노트 작업 흐름이 추가되었습니다.
+
+- `/wiki`: 위키 노트 생성·검색·편집
+- 노트 본문에 `[[다른 노트 제목]]`을 쓰면 저장 시 자동 링크/백링크 생성
+- 문서 상세의 **위키 노트** 버튼으로 문서를 편집 가능한 노트로 전환
+- 채팅 답변의 **위키 노트로 저장** 버튼으로 답변과 근거 문서를 노트로 저장
+
+Phase 3에서는 검색 품질을 개선했습니다.
+
+- RAG 검색이 문서 청크와 위키 노트를 함께 검색합니다.
+- 문서 청크는 임베딩 유사도와 키워드 매칭을 결합한 하이브리드 점수를 사용합니다.
+- 위키 노트는 제목·요약·본문 키워드 매칭으로 검색에 포함됩니다.
+- 채팅 출처에는 `semantic`, `keyword`, `wiki keyword` 점수 근거가 표시됩니다.
+- 노트 출처를 클릭하면 `/wiki?note=<id>`로 이동합니다.
+
+Phase 4에서는 문서에서 작업 지식 항목을 자동 추출합니다.
+
+- `SB_KnowledgeItem`: `FACT`, `DECISION`, `TASK`, `RISK` 저장
+- 수집 파이프라인이 문서별 핵심 사실, 결정사항, 액션 아이템, 리스크를 추출합니다.
+- `/briefing`: 추출 항목을 브리핑 형태로 확인합니다.
+- `/tasks`: 작업과 리스크 상태를 추적합니다.
+
+Phase 5에서는 재발견과 반추 흐름을 추가했습니다.
+
+- `/review`: 데일리 리뷰, 미분류/실패/오래된 지식/열린 작업 점검
+- `/graph`: 노트·문서·프로젝트 연결 그래프
+- `/api/review/daily`: 리뷰 집계
+- `/api/review/graph`: 지식 그래프 노드/엣지
+
 ## 주요 엔드포인트
 | Method | Path | 설명 |
 |---|---|---|
@@ -55,6 +121,11 @@ npm run dev    # http://localhost:3000
 | GET | `/api/documents`, `/api/documents/{id}` | 문서 목록/상세 |
 | GET | `/api/categories` | 카테고리 + 문서 수 |
 | POST | `/api/chat` | SSE RAG 답변 스트리밍 |
+| GET/POST/PATCH | `/api/notes` | 위키 노트 관리 |
+| GET/POST/DELETE | `/api/links` | 지식 객체 연결/백링크 |
+| GET | `/api/conversations` | 저장된 채팅 이력 |
+| GET/PATCH | `/api/items` | Fact/Decision/Task/Risk 항목 |
+| GET | `/api/review/daily`, `/api/review/graph` | 데일리 리뷰와 지식 그래프 |
 
 ## 스킬 기반 자료 생성 (Templates)
 

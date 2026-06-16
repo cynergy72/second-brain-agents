@@ -29,16 +29,20 @@ export function Topbar({ title }: { title: string }) {
     <header className="flex h-16 shrink-0 items-center justify-between border-b border-border px-7">
       <h1 className="text-lg font-semibold">{title}</h1>
       <div className="flex items-center gap-3">
-        {stats && (stats.processing > 0 || stats.failed > 0) && (
+        {stats && stats.processing > 0 && (
           <div className="flex items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs">
             <Activity size={13} className="text-[var(--warn)]" />
             <span className="text-muted">처리 중</span>
             <span className="font-semibold">{stats.processing}</span>
-            {stats.failed > 0 && (
-              <span className="ml-1 font-semibold" style={{ color: "var(--err)" }}>
-                · 실패 {stats.failed}
-              </span>
-            )}
+          </div>
+        )}
+        {stats && stats.failed > 0 && (
+          <div className="flex items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs">
+            <Activity size={13} style={{ color: "var(--err)" }} />
+            <span className="text-muted">실패</span>
+            <span className="font-semibold" style={{ color: "var(--err)" }}>
+              {stats.failed}
+            </span>
           </div>
         )}
         <button

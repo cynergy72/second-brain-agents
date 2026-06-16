@@ -4,7 +4,7 @@ from collections import OrderedDict
 
 from fastapi import APIRouter, HTTPException
 
-from app.repositories import project_repo
+from app.repositories import item_repo, project_repo
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -42,6 +42,7 @@ def get_project(project_id: int):
         "project": proj,
         "documents_by_category": [{"category": k, "documents": v} for k, v in grouped.items()],
         "document_count": len(docs),
+        "briefing": item_repo.briefing(project_id),
     }
 
 

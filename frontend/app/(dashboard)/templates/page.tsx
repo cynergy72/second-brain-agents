@@ -16,6 +16,19 @@ const FILL_HEX: Record<string, { bg: string; fg?: string }> = {
   gray: { bg: "#D9D9D933" },
   lightblue: { bg: "#B4C6E7", fg: "#14161c" },
   green: { bg: "#C6E0B433" },
+  yellow: { bg: "#FFFF00", fg: "#14161c" },
+  palegreen: { bg: "#E2F0D9", fg: "#14161c" },
+  gold: { bg: "#FFD966", fg: "#14161c" },
+  applianceOrange: { bg: "#F47C25", fg: "#fff" },
+  applianceTeal: { bg: "#55B4B1", fg: "#fff" },
+  vmHeader: { bg: "#D0CECE", fg: "#14161c" },
+  vmTotal: { bg: "#FFC000", fg: "#14161c" },
+};
+
+const FONT_HEX: Record<string, string> = {
+  red: "#ff0000",
+  black: "#14161c",
+  white: "#ffffff",
 };
 
 export default function TemplatesPage() {
@@ -66,11 +79,12 @@ function SkillWorkspace({ skill, onBack }: { skill: Skill; onBack: () => void })
   const [result, setResult] = useState<GenerateResult | null>(null);
   const [generating, setGenerating] = useState(false);
   const [rendering, setRendering] = useState(false);
+  const visibleParams = skill.params.filter((p) => shouldShowParam(p.key, params));
 
   async function generate() {
     setGenerating(true);
     try {
-      setResult(await api.generateSkill(skill.id, params));
+      setResult(await api.generateSkill(skill.id, buildGenerateParams(params)));
     } finally {
       setGenerating(false);
     }
@@ -109,8 +123,26 @@ function SkillWorkspace({ skill, onBack }: { skill: Skill; onBack: () => void })
       <div className="card space-y-4 p-5">
         <h2 className="text-base font-semibold">{skill.name}</h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {skill.params.map((p) =>
-            p.multiline ? (
+          {visibleParams.map((p) =>
+            p.options?.length ? (
+              <select
+                key={p.key}
+                value={paramValue(p.key, params)}
+                onChange={(e) => setParams((v) => ({ ...v, [p.key]: e.target.value }))}
+                className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none"
+                aria-label={p.label}
+              >
+                <option value="">
+                  {p.label}
+                  {p.required ? " *" : ""}
+                </option>
+                {p.options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            ) : p.multiline ? (
               <textarea
                 key={p.key}
                 rows={2}
@@ -241,7 +273,7 @@ function GridEditor({
                         className={`w-full bg-transparent px-2 py-1.5 text-xs outline-none focus:bg-[var(--accent-soft)] ${
                           cell.align === "center" ? "text-center" : cell.align === "right" ? "text-right" : ""
                         } ${cell.bold ? "font-semibold" : ""}`}
-                        style={preset?.fg ? { color: preset.fg } : undefined}
+                        style={{ color: cell.font_color ? fontColor(cell.font_color) : preset?.fg }}
                       />
                     </td>
                   );
@@ -253,6 +285,89 @@ function GridEditor({
       </div>
     </div>
   );
+}
+
+function shouldShowParam(key: string, params: Record<string, string>) {
+  const configType = (params.config_type ?? "").toLowerCase();
+  const isVm = configType === "vm";
+  const isAppliance = configType === "appliance";
+
+  if (key === "system_name") {
+    return false;
+  }
+  if (key.startsWith("appliance_") || key === "drive_type" || key === "drives" || key === "cod_percent") {
+    return isAppliance;
+  }
+  if (key === "vm_physical_nodes") {
+    return isVm;
+  }
+  if (key === "vm_physical_core") {
+    return isVm;
+  }
+  if (key === "vm_count" || key === "vm_pdisk_gb") {
+    return isVm && params.vm_physical_nodes === "2개 이상";
+  }
+  return true;
+}
+
+function paramValue(key: string, params: Record<string, string>) {
+  if (key === "tier") return params[key] ?? "Advanced Tier";
+  if (key === "appliance_nodes") return params[key] ?? "2";
+  if (key === "cod_percent") return params[key] ?? "60";
+  if (key === "vm_count") return params[key] ?? "9";
+  if (key === "vm_physical_core") return params[key] ?? (params.vm_physical_nodes === "2개 이상" ? "26" : "12");
+  return params[key] ?? "";
+}
+
+function buildGenerateParams(params: Record<string, string>) {
+  const next = { ...params };
+  if (!next.tier) next.tier = "Advanced Tier";
+  if (next.config_type === "VM") {
+    if (!next.vm_physical_core) next.vm_physical_core = next.vm_physical_nodes === "2개 이상" ? "26" : "12";
+    if (!next.vm_count) next.vm_count = next.vm_physical_nodes === "2개 이상" ? "9" : "1";
+  }
+  if (next.config_type === "Appliance") {
+    if (!next.appliance_nodes) next.appliance_nodes = "2";
+    if (!next.cod_percent) next.cod_percent = "60";
+  }
+  next.tcore = String(calculatedTCore(next));
+  if (!next.system_name) {
+    next.system_name = autoSystemName(next);
+  }
+  return next;
+}
+
+function autoSystemName(params: Record<string, string>) {
+  const customer = params.customer?.trim();
+  const configType = params.config_type?.trim();
+  const tcore = String(calculatedTCore(params));
+  const parts = [customer, configType, tcore ? `${tcore}TCore` : ""].filter(Boolean);
+  return parts.length ? `${parts.join(" ")} 구성` : "";
+}
+
+function calculatedTCore(params: Record<string, string>) {
+  if (params.config_type === "VM") {
+    const physicalCore = parsePositiveNumber(params.vm_physical_core, params.vm_physical_nodes === "2개 이상" ? 26 : 12);
+    const vmCount = parsePositiveNumber(params.vm_count, params.vm_physical_nodes === "2개 이상" ? 9 : 1);
+    return Math.floor(physicalCore * vmCount * 0.3);
+  }
+  if (params.config_type === "Appliance") {
+    const nodes = parsePositiveNumber(params.appliance_nodes, 2);
+    const codPercent = parsePositiveNumber(params.cod_percent, 60);
+    const activeCores = (nodes / 2) * 96 * (codPercent / 100);
+    return Math.floor(activeCores * 0.375);
+  }
+  return 0;
+}
+
+function parsePositiveNumber(value: string | undefined, fallback: number) {
+  const parsed = Number(String(value ?? "").replace("%", "").trim());
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function fontColor(value: string) {
+  const key = value.trim().toLowerCase();
+  return FONT_HEX[key] ?? value;
 }
 
 function BomEditor({

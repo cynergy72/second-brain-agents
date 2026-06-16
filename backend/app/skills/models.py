@@ -52,6 +52,7 @@ class GridCell(BaseModel):
     align: str = "left"  # left | center | right
     bold: bool = False
     fill: str | None = None  # named preset: blue/teal/brown/orange/olive/gray/lightblue/green
+    font_color: str | None = None  # named color or hex, e.g. red / FF0000
     wrap: bool = True
 
 
@@ -78,6 +79,7 @@ class SkillParam(BaseModel):
     placeholder: str = ""
     required: bool = False
     multiline: bool = False
+    options: list[str] = Field(default_factory=list)
 
 
 class SkillDef(BaseModel):

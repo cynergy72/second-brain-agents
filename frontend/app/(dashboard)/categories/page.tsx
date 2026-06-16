@@ -70,7 +70,7 @@ export default function KnowledgeMapPage() {
               onClick={() => router.push("/failed")}
               className="flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-xs hover:text-[var(--accent)]"
             >
-              <FileWarning size={12} /> 실패 파일 {data.attention.failed}건
+              <FileWarning size={12} /> 실패 항목 {data.attention.failed}건
             </button>
           )}
         </motion.div>

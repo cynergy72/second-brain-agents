@@ -1,0 +1,83 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    image: second-brain-backend:local
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-8077}:8077"
+    environment:
+      TD_HOST: ${TD_HOST:?Set TD_HOST in .env}
+      TD_USER: ${TD_USER:?Set TD_USER in .env}
+      TD_PASSWORD: ${TD_PASSWORD:?Set TD_PASSWORD in .env}
+      TD_DATABASE: ${TD_DATABASE:?Set TD_DATABASE in .env}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-qwen2.5:7b}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-bge-m3}
+      EMBED_DIM: ${EMBED_DIM:-1024}
+      SB_ROOT: /data/second-brain
+      SB_INBOX: /data/second-brain/inbox
+      SB_PROCESSING: /data/second-brain/processing
+      SB_ARCHIVE: /data/second-brain/archive
+      SB_FAILED: /data/second-brain/failed
+      SB_LOGS: /data/second-brain/logs
+      SB_LIBRARY: /data/second-brain/library
+      SB_PROJECTS: /data/second-brain/projects
+      CHUNK_TOKENS: ${CHUNK_TOKENS:-600}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-80}
+      API_HOST: 0.0.0.0
+      API_PORT: 8077
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    volumes:
+      - ./second-brain:/data/second-brain
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8077/api/health', timeout=5).read()\"",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://localhost:8077}
+    image: second-brain-frontend:local
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://localhost:8077}
+    depends_on:
+      - backend
+
+  init-db:
+    profiles: ["init"]
+    build:
+      context: ./backend
+    image: second-brain-backend:local
+    environment:
+      TD_HOST: ${TD_HOST:?Set TD_HOST in .env}
+      TD_USER: ${TD_USER:?Set TD_USER in .env}
+      TD_PASSWORD: ${TD_PASSWORD:?Set TD_PASSWORD in .env}
+      TD_DATABASE: ${TD_DATABASE:?Set TD_DATABASE in .env}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      SB_ROOT: /data/second-brain
+      SB_INBOX: /data/second-brain/inbox
+      SB_PROCESSING: /data/second-brain/processing
+      SB_ARCHIVE: /data/second-brain/archive
+      SB_FAILED: /data/second-brain/failed
+      SB_LOGS: /data/second-brain/logs
+      SB_LIBRARY: /data/second-brain/library
+      SB_PROJECTS: /data/second-brain/projects
+    volumes:
+      - ./second-brain:/data/second-brain
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["python", "-m", "app.db.init_db"]

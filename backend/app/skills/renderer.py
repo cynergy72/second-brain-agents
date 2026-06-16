@@ -42,6 +42,19 @@ PRESETS: dict[str, tuple[str, bool]] = {
     "gray": (GRAY, False),
     "lightblue": (LIGHT_BLUE, False),
     "green": ("C6E0B4", False),
+    "yellow": ("FFFF00", False),
+    "palegreen": ("E2F0D9", False),
+    "gold": ("FFD966", False),
+    "applianceOrange": ("F47C25", True),
+    "applianceTeal": ("55B4B1", True),
+    "vmHeader": ("D0CECE", False),
+    "vmTotal": ("FFC000", False),
+}
+
+FONT_COLORS = {
+    "red": "FF0000",
+    "black": "000000",
+    "white": WHITE,
 }
 
 
@@ -153,7 +166,8 @@ def _render_grid(ws: Worksheet, g: Grid) -> None:
             if cell.fill and cell.fill in PRESETS:
                 hexc, white = PRESETS[cell.fill]
                 c.fill = _fill(hexc)
-            c.font = Font(bold=cell.bold, color=(WHITE if white else None))
+            font_color = _font_color(cell.font_color) or (WHITE if white else None)
+            c.font = Font(bold=cell.bold, color=font_color)
             c.border = BORDER
             if rs > 1 or cs > 1:
                 ws.merge_cells(
@@ -167,6 +181,18 @@ def _render_grid(ws: Worksheet, g: Grid) -> None:
                     bc = ws.cell(row=r_idx + dr, column=col + dc)
                     bc.border = BORDER
             col += cs
+
+
+def _font_color(value: str | None) -> str | None:
+    if not value:
+        return None
+    key = value.strip()
+    if not key:
+        return None
+    preset = FONT_COLORS.get(key.lower())
+    if preset:
+        return preset
+    return key.upper().lstrip("#") if len(key.lstrip("#")) == 6 else None
 
 
 def _render_matrix(ws: Worksheet, m: Matrix) -> None:

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { Briefcase, Plus, ArrowLeft, FolderInput, FileText, X } from "lucide-react";
 import { api } from "@/lib/api";
+import { FileViewer } from "@/components/ui/FileViewer";
 import { fmtTime } from "@/lib/utils";
 import type { Project } from "@/lib/types";
 
@@ -161,7 +161,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
 }
 
 function Workspace({ id, onBack }: { id: number; onBack: () => void }) {
-  const router = useRouter();
+  const [viewing, setViewing] = useState<{ id: number; title: string | null } | null>(null);
   const { data } = useQuery({
     queryKey: ["project", id],
     queryFn: () => api.project(id),
@@ -221,8 +221,9 @@ function Workspace({ id, onBack }: { id: number; onBack: () => void }) {
                   {g.documents.map((d) => (
                     <button
                       key={d.document_id}
-                      onClick={() => router.push(`/documents?category=${encodeURIComponent(d.category ?? "")}`)}
+                      onClick={() => setViewing({ id: d.document_id, title: d.title })}
                       className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-2"
+                      title="원본 보기"
                     >
                       <FileText size={14} className="shrink-0 text-[var(--accent)]" />
                       <span className="min-w-0 flex-1 truncate text-sm">{d.title}</span>
@@ -236,6 +237,12 @@ function Workspace({ id, onBack }: { id: number; onBack: () => void }) {
           </div>
         )}
       </div>
+
+      <AnimatePresence>
+        {viewing && (
+          <FileViewer documentId={viewing.id} title={viewing.title} onClose={() => setViewing(null)} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
