@@ -291,6 +291,9 @@ function shouldShowParam(key: string, params: Record<string, string>) {
   const configType = (params.config_type ?? "").toLowerCase();
   const isVm = configType === "vm";
   const isAppliance = configType === "appliance";
+  const vmPhysicalNodes = vmPhysicalNodesValue(params);
+  const isSingleVmNode = vmPhysicalNodes === "1개";
+  const isMultiVmNode = vmPhysicalNodes === "2개 이상";
 
   if (key === "system_name") {
     return false;
@@ -302,10 +305,18 @@ function shouldShowParam(key: string, params: Record<string, string>) {
     return isVm;
   }
   if (key === "vm_physical_core") {
-    return isVm;
+    return isVm && isMultiVmNode;
+  }
+  if (
+    key === "vm_pcore_per_vm" ||
+    key === "vm_memory_gb_per_vm" ||
+    key === "vm_pdisk_gb_per_vm" ||
+    key === "vm_luns_per_vm"
+  ) {
+    return isVm && isSingleVmNode;
   }
   if (key === "vm_count" || key === "vm_pdisk_gb") {
-    return isVm && params.vm_physical_nodes === "2개 이상";
+    return isVm && isMultiVmNode;
   }
   return true;
 }
@@ -314,8 +325,13 @@ function paramValue(key: string, params: Record<string, string>) {
   if (key === "tier") return params[key] ?? "Advanced Tier";
   if (key === "appliance_nodes") return params[key] ?? "2";
   if (key === "cod_percent") return params[key] ?? "60";
+  if (key === "vm_physical_nodes") return vmPhysicalNodesValue(params);
   if (key === "vm_count") return params[key] ?? "9";
   if (key === "vm_physical_core") return params[key] ?? (params.vm_physical_nodes === "2개 이상" ? "26" : "12");
+  if (key === "vm_pcore_per_vm") return params[key] ?? "6";
+  if (key === "vm_memory_gb_per_vm") return params[key] ?? "128";
+  if (key === "vm_pdisk_gb_per_vm") return params[key] ?? "100";
+  if (key === "vm_luns_per_vm") return params[key] ?? "6";
   return params[key] ?? "";
 }
 
@@ -323,8 +339,16 @@ function buildGenerateParams(params: Record<string, string>) {
   const next = { ...params };
   if (!next.tier) next.tier = "Advanced Tier";
   if (next.config_type === "VM") {
-    if (!next.vm_physical_core) next.vm_physical_core = next.vm_physical_nodes === "2개 이상" ? "26" : "12";
-    if (!next.vm_count) next.vm_count = next.vm_physical_nodes === "2개 이상" ? "9" : "1";
+    if (!next.vm_physical_nodes) next.vm_physical_nodes = "1개";
+    if (next.vm_physical_nodes === "1개") {
+      if (!next.vm_pcore_per_vm) next.vm_pcore_per_vm = "6";
+      if (!next.vm_memory_gb_per_vm) next.vm_memory_gb_per_vm = "128";
+      if (!next.vm_pdisk_gb_per_vm) next.vm_pdisk_gb_per_vm = "100";
+      if (!next.vm_luns_per_vm) next.vm_luns_per_vm = "6";
+    } else {
+      if (!next.vm_physical_core) next.vm_physical_core = "26";
+      if (!next.vm_count) next.vm_count = "9";
+    }
   }
   if (next.config_type === "Appliance") {
     if (!next.appliance_nodes) next.appliance_nodes = "2";
@@ -347,6 +371,10 @@ function autoSystemName(params: Record<string, string>) {
 
 function calculatedTCore(params: Record<string, string>) {
   if (params.config_type === "VM") {
+    if (vmPhysicalNodesValue(params) === "1개") {
+      const pcorePerVm = parsePositiveNumber(params.vm_pcore_per_vm, 6);
+      return Math.floor(pcorePerVm * 2 * 0.3);
+    }
     const physicalCore = parsePositiveNumber(params.vm_physical_core, params.vm_physical_nodes === "2개 이상" ? 26 : 12);
     const vmCount = parsePositiveNumber(params.vm_count, params.vm_physical_nodes === "2개 이상" ? 9 : 1);
     return Math.floor(physicalCore * vmCount * 0.3);
@@ -358,6 +386,10 @@ function calculatedTCore(params: Record<string, string>) {
     return Math.floor(activeCores * 0.375);
   }
   return 0;
+}
+
+function vmPhysicalNodesValue(params: Record<string, string>) {
+  return params.vm_physical_nodes ?? (params.config_type === "VM" ? "1개" : "");
 }
 
 function parsePositiveNumber(value: string | undefined, fallback: number) {

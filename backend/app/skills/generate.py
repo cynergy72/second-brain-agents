@@ -110,7 +110,7 @@ def _select_outputs(outputs: list[dict], params: dict) -> list[dict]:
         return selected or outputs
     if wants_vm:
         vm_nodes = str(params.get("vm_physical_nodes") or "").strip()
-        include_vm_detail = vm_nodes in {"2개 이상", "2", "2+"}
+        include_vm_detail = vm_nodes in {"1개", "1", "2개 이상", "2", "2+"}
         selected = [
             o
             for o in outputs
@@ -133,6 +133,7 @@ def _apply_deterministic_params(outputs: list[dict], params: dict) -> list[dict]
     drive_type = _drive_tb(params.get("drive_type"))
     drives = _drives_count(params.get("drives"))
     vm_physical_nodes = str(params.get("vm_physical_nodes") or "").strip()
+    is_single_vm_node = vm_physical_nodes in {"1개", "1"}
     vm_count = _vm_count(
         params.get("vm_count"),
         default=(9 if vm_physical_nodes == "2개 이상" else 1),
@@ -143,11 +144,27 @@ def _apply_deterministic_params(outputs: list[dict], params: dict) -> list[dict]
     )
     vm_total_physical_cores = vm_count * vm_physical_core
     vm_pdisk_gb = _positive_int(params.get("vm_pdisk_gb"), default=2780)
-    vm_metrics = _vm_sizing_metrics(
-        vm_count=vm_count,
-        physical_core=vm_physical_core,
-        pdisk_gb=vm_pdisk_gb,
-    )
+    vm_pcore_per_vm = _positive_int(params.get("vm_pcore_per_vm"), default=6)
+    vm_memory_gb_per_vm = _positive_int(params.get("vm_memory_gb_per_vm"), default=128)
+    vm_pdisk_gb_per_vm = _positive_int(params.get("vm_pdisk_gb_per_vm"), default=100)
+    vm_luns_per_vm = _positive_int(params.get("vm_luns_per_vm"), default=6)
+    if is_single_vm_node:
+        vm_total_physical_cores = vm_pcore_per_vm * 2
+        vm_metrics = _vm_sizing_metrics(
+            vm_count=2,
+            physical_core=vm_pcore_per_vm,
+            memory_gb=vm_memory_gb_per_vm,
+            pdisk_gb=vm_pdisk_gb_per_vm,
+            luns=vm_luns_per_vm,
+        )
+    else:
+        vm_metrics = _vm_sizing_metrics(
+            vm_count=vm_count,
+            physical_core=vm_physical_core,
+            memory_gb=384,
+            pdisk_gb=vm_pdisk_gb,
+            luns=12,
+        )
     if not any([tcore, tier, system_name, appliance_nodes, drive_type, drives, vm_physical_nodes, vm_count]):
         return outputs
     patched = json.loads(json.dumps(outputs, ensure_ascii=False))
@@ -164,12 +181,21 @@ def _apply_deterministic_params(outputs: list[dict], params: dict) -> list[dict]
                 drives=drives,
             )
         elif output.get("type") == "grid" and output.get("title") == "VM 구성 상세표":
-            _patch_vm_detail_grid(
-                output,
-                vm_count=vm_count,
-                physical_core=vm_physical_core,
-                pdisk_gb=vm_pdisk_gb,
-            )
+            if is_single_vm_node:
+                _patch_single_node_vm_detail_grid(
+                    output,
+                    pcore_per_vm=vm_pcore_per_vm,
+                    memory_gb_per_vm=vm_memory_gb_per_vm,
+                    pdisk_gb_per_vm=vm_pdisk_gb_per_vm,
+                    luns_per_vm=vm_luns_per_vm,
+                )
+            else:
+                _patch_vm_detail_grid(
+                    output,
+                    vm_count=vm_count,
+                    physical_core=vm_physical_core,
+                    pdisk_gb=vm_pdisk_gb,
+                )
         elif output.get("type") == "matrix":
             _patch_matrix(
                 output,
@@ -382,16 +408,156 @@ def _patch_vm_detail_grid(output: dict, *, vm_count: int, physical_core: int, pd
     output["rows"] = rows
 
 
-def _vm_sizing_metrics(*, vm_count: int, physical_core: int, pdisk_gb: int) -> dict[str, str]:
-    ram_gb = 384
-    data_disk_gb = pdisk_gb * 12
+def _patch_single_node_vm_detail_grid(
+    output: dict,
+    *,
+    pcore_per_vm: int,
+    memory_gb_per_vm: int,
+    pdisk_gb_per_vm: int,
+    luns_per_vm: int,
+) -> None:
+    db_vm_count = 2
+    amps = 4
+    os_disk_gb = 328
+    data_disk_gb = pdisk_gb_per_vm * luns_per_vm
+    db_vcpu_total = pcore_per_vm * db_vm_count
+    db_ram_total = memory_gb_per_vm * db_vm_count
+    db_amps_total = amps * db_vm_count
+    db_os_disk_total = os_disk_gb * db_vm_count
+    db_data_disk_total = data_disk_gb * db_vm_count
+
+    output["column_widths"] = [13, 24, 10, 12, 10, 15, 13, 10, 15]
+    rows: list[dict] = [
+        {
+            "cells": [
+                _cell("VMs", fill="vmHeader", align="center"),
+                _cell("NodeType", fill="vmHeader", align="center"),
+                _cell("vCPU", fill="vmHeader", align="center"),
+                _cell("RAM(GB)", fill="vmHeader", align="center"),
+                _cell("AMPs", fill="vmHeader", align="center"),
+                _cell("OS Disk(GB)", fill="vmHeader", align="center"),
+                _cell("Pdisk(GB)", fill="vmHeader", align="center"),
+                _cell("LUNs", fill="vmHeader", align="center"),
+                _cell("DataDisk\n(GB)", fill="vmHeader", align="center"),
+            ]
+        }
+    ]
+
+    for idx in range(1, db_vm_count + 1):
+        rows.append(
+            {
+                "cells": [
+                    _cell(f"VM{idx:02d}", align="center"),
+                    _cell(f"DB Server{idx}", align="center"),
+                    _cell(_fmt_int(pcore_per_vm), align="right", font_color="red"),
+                    _cell(_fmt_int(memory_gb_per_vm), align="right", font_color="red"),
+                    _cell(_fmt_int(amps), align="right"),
+                    _cell(_fmt_int(os_disk_gb), align="right"),
+                    _cell(_fmt_int(pdisk_gb_per_vm), align="right", font_color="red"),
+                    _cell(_fmt_int(luns_per_vm), align="right", font_color="red"),
+                    _cell(_fmt_int(data_disk_gb), align="right"),
+                ]
+            }
+        )
+
+    rows.append(
+        {
+            "cells": [
+                _cell("Sub Total", colspan=2, fill="lightblue", align="center"),
+                _cell(_fmt_int(db_vcpu_total), fill="gray", align="right"),
+                _cell(_fmt_int(db_ram_total), fill="gray", align="right"),
+                _cell(_fmt_int(db_amps_total), fill="gray", align="right"),
+                _cell(_fmt_int(db_os_disk_total), fill="gray", align="right"),
+                _cell("", fill="gray", align="right"),
+                _cell("", fill="gray", align="right"),
+                _cell(
+                    _fmt_int(db_data_disk_total),
+                    fill="gray",
+                    align="right",
+                    bold=True,
+                    font_color="red",
+                ),
+            ]
+        }
+    )
+    rows.append({"cells": [_cell("", align="center") for _ in range(9)]})
+
+    for vm_no, node_type, vcpu, ram, os_disk in [
+        (3, "통합모니터링", 4, 16, 500),
+        (4, "시스템모니터링", 1, 4, 100),
+        (5, "쿼리그리드매니저", 2, 8, 300),
+        (6, "Edge(쿼리그리드-ETL)", 6, 32, 500),
+    ]:
+        rows.append(
+            {
+                "cells": [
+                    _cell(f"VM{vm_no:02d}", align="center"),
+                    _cell(node_type, align="center"),
+                    _cell(_fmt_int(vcpu), align="right"),
+                    _cell(_fmt_int(ram), align="right"),
+                    _cell("", align="right"),
+                    _cell(_fmt_int(os_disk), align="right"),
+                    _cell("", align="right"),
+                    _cell("", align="right"),
+                    _cell("", align="right"),
+                ]
+            }
+        )
+
+    rows.append(
+        {
+            "cells": [
+                _cell("Sub Total", colspan=2, fill="lightblue", align="center"),
+                _cell("13", fill="gray", align="right"),
+                _cell("60", fill="gray", align="right"),
+                _cell("-", fill="gray", align="right"),
+                _cell("800", fill="gray", align="right"),
+                _cell("", fill="gray", align="right"),
+                _cell("", fill="gray", align="right"),
+                _cell("-", fill="gray", align="right", bold=True, font_color="red"),
+            ]
+        }
+    )
+    rows.append(
+        {
+            "cells": [
+                _cell("Total", colspan=2, fill="gold", align="center"),
+                _cell(_fmt_int(db_vcpu_total + 13), fill="vmTotal", align="right"),
+                _cell(_fmt_int(db_ram_total + 60), fill="vmTotal", align="right"),
+                _cell("", fill="vmTotal", align="right"),
+                _cell(_fmt_int(db_os_disk_total + 800), fill="vmTotal", align="right"),
+                _cell("", fill="vmTotal", align="right"),
+                _cell("", fill="vmTotal", align="right"),
+                _cell(
+                    _fmt_int(db_data_disk_total),
+                    fill="vmTotal",
+                    align="right",
+                    bold=True,
+                    font_color="red",
+                ),
+            ]
+        }
+    )
+
+    output["rows"] = rows
+
+
+def _vm_sizing_metrics(
+    *,
+    vm_count: int,
+    physical_core: int,
+    memory_gb: int,
+    pdisk_gb: int,
+    luns: int,
+) -> dict[str, str]:
+    data_disk_gb = pdisk_gb * luns
     total_data_disk_gb = data_disk_gb * vm_count
     maxperm_tb = (total_data_disk_gb / 1024) * 0.95
     cds_tb = maxperm_tb * 0.8
     return {
         "Nodes": str(vm_count),
         "Active CPU Cores": f"{physical_core * vm_count:,} Cores",
-        "Memory": f"{ram_gb * vm_count:,} GiB",
+        "Memory": f"{memory_gb * vm_count:,} GiB",
         "CDS Size": f"{_fmt_number(cds_tb)} TB",
         "MaxPerm Size": f"{_fmt_number(maxperm_tb)} TB",
         "Drive Type": "",
@@ -455,6 +621,9 @@ def _tier_label(value: object) -> str:
 def _calculated_tcore(params: dict) -> int:
     config_type = str(params.get("config_type") or "").strip().lower()
     if config_type == "vm":
+        if str(params.get("vm_physical_nodes") or "").strip() in {"1개", "1"}:
+            pcore_per_vm = _positive_int(params.get("vm_pcore_per_vm"), default=6)
+            return math.floor(pcore_per_vm * 2 * 0.3)
         vm_count = _vm_count(params.get("vm_count"), default=1)
         physical_core = _positive_int(params.get("vm_physical_core"), default=12)
         return math.floor(physical_core * vm_count * 0.3)
